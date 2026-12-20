@@ -130,8 +130,8 @@ except ImportError:
     PATH_IMPORTED = False
 
 # Thư mục mặc định
-RESULTS_DIR = PROJECT_ROOT / "results"
-MODELS_DIR = PROJECT_ROOT / "models"
+RESULTS_DIR = PROJECT_ROOT / "result"
+MODELS_DIR = RESULTS_DIR / "model"
 EXPERIMENTS_DIR = RESULTS_DIR / "experiments"
 FIGURES_DIR = RESULTS_DIR / "figures"
 
