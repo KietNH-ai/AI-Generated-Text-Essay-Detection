@@ -133,7 +133,7 @@ except ImportError:
 RESULTS_DIR = PROJECT_ROOT / "result"
 MODELS_DIR = RESULTS_DIR / "model"
 EXPERIMENTS_DIR = RESULTS_DIR / "experiments"
-FIGURES_DIR = RESULTS_DIR / "figures"
+FIGURES_DIR = RESULTS_DIR / "fig"
 
 for d in [RESULTS_DIR, MODELS_DIR, EXPERIMENTS_DIR, FIGURES_DIR, PROCESSED_DATA_DIR]:
     d.mkdir(parents=True, exist_ok=True)
