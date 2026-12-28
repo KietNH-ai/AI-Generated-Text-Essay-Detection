@@ -399,9 +399,9 @@ class LinguisticFeatureExtractor(BaseEstimator, TransformerMixin):
     9. question_mark_frequency
     10. exclamation_mark_frequency
     11. digit_ratio
-    12. uppercase_char_ratio
+    12. uppercase_ratio
     13. paragraph_structure
-    14. overall_punctuation_features
+    14. overall_punctuation
     """
 
     def fit(self, X, y=None):
@@ -430,64 +430,95 @@ class LinguisticFeatureExtractor(BaseEstimator, TransformerMixin):
         word_count = len(words)
 
         # 2. Sentence Count
-        sentences = re.split(r'[.!?]+', text)
-        sentences = [s.strip() for s in sentences if s.strip()]
+        sentences = [
+            s.strip()
+            for s in re.split(r'[.!?]+', text)
+            if s.strip()
+        ]
         sentence_count = len(sentences)
 
         # 3. Average Sentence Length
         avg_sentence_length = (
-            word_count / sentence_count if sentence_count > 0 else 0.0
+            word_count / sentence_count
+            if sentence_count > 0 else 0.0
         )
 
         # 4. Average Word Length
         avg_word_length = (
-            np.mean([len(w) for w in words]) if word_count > 0 else 0.0
+            np.mean([len(w) for w in words])
+            if word_count > 0 else 0.0
         )
 
         # 5. Lexical Diversity (TTR)
         lexical_diversity = (
-            len(set(words)) / word_count if word_count > 0 else 0.0
+            len(set(words)) / word_count
+            if word_count > 0 else 0.0
         )
 
-        # 6-10. Punctuation Frequencies
-        comma_frequency = text.count(',')
-        semicolon_frequency = text.count(';')
-        colon_frequency = text.count(':')
-        question_mark_frequency = text.count('?')
-        exclamation_mark_frequency = text.count('!')
+        # 6-10. Punctuation Frequency (per word)
+        comma_frequency = (
+            text.count(',') / word_count
+            if word_count > 0 else 0.0
+        )
 
-        # 11. Digit Ratio
+        semicolon_frequency = (
+            text.count(';') / word_count
+            if word_count > 0 else 0.0
+        )
+
+        colon_frequency = (
+            text.count(':') / word_count
+            if word_count > 0 else 0.0
+        )
+
+        question_mark_frequency = (
+            text.count('?') / word_count
+            if word_count > 0 else 0.0
+        )
+
+        exclamation_mark_frequency = (
+            text.count('!') / word_count
+            if word_count > 0 else 0.0
+        )
+
+        # 11. Digit Ratio (digit / character)
         total_chars = len(text)
-        digit_count = sum(c.isdigit() for c in text)
 
         digit_ratio = (
-            digit_count / total_chars if total_chars > 0 else 0.0
+            sum(c.isdigit() for c in text) / total_chars
+            if total_chars > 0 else 0.0
         )
 
-        # 12. Uppercase Character Ratio
+        # 12. Uppercase Ratio (uppercase / alphabetic characters)
         letter_count = sum(c.isalpha() for c in text)
-        uppercase_count = sum(c.isupper() for c in text)
 
-        uppercase_char_ratio = (
-            uppercase_count / letter_count if letter_count > 0 else 0.0
+        uppercase_ratio = (
+            sum(c.isupper() for c in text) / letter_count
+            if letter_count > 0 else 0.0
         )
 
-        # 13. Paragraph Structure
+        # 13. Paragraph Structure (word / paragraph)
         paragraphs = [
             p.strip()
             for p in re.split(r'\n\s*\n', text)
             if p.strip()
         ]
 
-        paragraph_structure = len(paragraphs)
+        paragraph_count = len(paragraphs)
 
-        # 14. Overall Punctuation Features
+        paragraph_structure = (
+            word_count / paragraph_count
+            if paragraph_count > 0 else 0.0
+        )
+
+        # 14. Overall Punctuation (punctuation / word)
         punctuation_count = sum(
             1 for c in text if not c.isalnum() and not c.isspace()
         )
 
-        overall_punctuation_features = (
-            punctuation_count / total_chars if total_chars > 0 else 0.0
+        overall_punctuation = (
+            punctuation_count / word_count
+            if word_count > 0 else 0.0
         )
 
         return [
@@ -502,9 +533,9 @@ class LinguisticFeatureExtractor(BaseEstimator, TransformerMixin):
             question_mark_frequency,
             exclamation_mark_frequency,
             digit_ratio,
-            uppercase_char_ratio,
+            uppercase_ratio,
             paragraph_structure,
-            overall_punctuation_features
+            overall_punctuation
         ]
 
     def get_feature_names(self) -> List[str]:
@@ -520,9 +551,9 @@ class LinguisticFeatureExtractor(BaseEstimator, TransformerMixin):
             "question_mark_frequency",
             "exclamation_mark_frequency",
             "digit_ratio",
-            "uppercase_char_ratio",
+            "uppercase_ratio",
             "paragraph_structure",
-            "overall_punctuation_features"
+            "overall_punctuation"
         ]
 
     def get_feature_names_out(self, input_features=None) -> np.ndarray:
