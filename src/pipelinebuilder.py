@@ -382,90 +382,151 @@ class DLConfig(PipelineConfig):
 # CUSTOM TRANSFORMER: TRÍCH XUẤT ĐẶC TRƯNG NGÔN NGỮ
 # =============================================================================
 
+
 class LinguisticFeatureExtractor(BaseEstimator, TransformerMixin):
     """
-    Trích xuất 9 đặc trưng ngôn ngữ từ text_clean để phục vụ RQ1:
-    1. avg_sentence_length   - Độ dài trung bình câu
-    2. sentence_length_std   - Độ biến thiên độ dài câu
-    3. avg_word_length       - Độ dài trung bình từ
-    4. ttr                   - Đa dạng từ vựng (Type-Token Ratio)
-    5. avg_complexity        - Độ phức tạp câu (dấu phẩy, chấm phẩy...)
-    6. function_word_ratio   - Tỷ lệ từ chức năng
-    7. content_word_ratio    - Tỷ lệ từ nội dung
-    8. punctuation_density   - Mật độ dấu câu
-    9. doc_length_log        - Độ dài văn bản (log scale)
-    """
+    Trích xuất 14 đặc trưng ngôn ngữ từ text_clean phục vụ RQ1.
 
-    def __init__(self):
-        self.stop_words = set([
-            'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for',
-            'of', 'with', 'by', 'from', 'is', 'are', 'was', 'were', 'be', 'been',
-            'being', 'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would',
-            'could', 'should', 'may', 'might', 'must', 'can', 'i', 'you', 'he',
-            'she', 'it', 'we', 'they', 'this', 'that', 'these', 'those', 'my',
-            'your', 'his', 'her', 'its', 'our', 'their', 'me', 'him', 'us', 'them',
-            'what', 'which', 'who', 'whom', 'whose', 'where', 'when', 'why', 'how',
-            'all', 'each', 'every', 'both', 'few', 'more', 'most', 'other', 'some',
-            'such', 'no', 'nor', 'not', 'only', 'own', 'same', 'so', 'than', 'too',
-            'very', 'just', 'also', 'now', 'here', 'there', 'then', 'once', 'if',
-            'about', 'up', 'out', 'into', 'over', 'after', 'before', 'between',
-            'through', 'during', 'without', 'within', 'along', 'across', 'behind',
-            'beyond', 'among', 'around', 'toward', 'upon'
-        ])
+    Features:
+    1. word_count
+    2. sentence_count
+    3. avg_sentence_length
+    4. avg_word_length
+    5. lexical_diversity
+    6. comma_frequency
+    7. semicolon_frequency
+    8. colon_frequency
+    9. question_mark_frequency
+    10. exclamation_mark_frequency
+    11. digit_ratio
+    12. uppercase_char_ratio
+    13. paragraph_structure
+    14. overall_punctuation_features
+    """
 
     def fit(self, X, y=None):
         return self
 
     def transform(self, X: Union[List[str], pd.Series, np.ndarray]) -> np.ndarray:
-        if isinstance(X, pd.Series):
-            X = X.tolist()
-        elif isinstance(X, np.ndarray):
+
+        if isinstance(X, (pd.Series, np.ndarray)):
             X = X.tolist()
 
         features = []
+
         for text in X:
-            if not isinstance(text, str) or len(text.strip()) == 0:
-                features.append([0.0] * 8)
+            if not isinstance(text, str) or not text.strip():
+                features.append([0.0] * 14)
                 continue
+
             features.append(self._extract_single(text))
 
         return np.array(features, dtype=np.float32)
 
     def _extract_single(self, text: str) -> List[float]:
+
+        # 1. Word Count
+        words = re.findall(r'\b[a-zA-Z0-9]+\b', text.lower())
+        word_count = len(words)
+
+        # 2. Sentence Count
         sentences = re.split(r'[.!?]+', text)
         sentences = [s.strip() for s in sentences if s.strip()]
-        num_sentences = max(len(sentences), 1)
-        words = re.findall(r'\b[a-zA-Z0-9]+\b', text.lower())
-        num_words = max(len(words), 1)
-        unique_words = set(words)
-        sentence_lengths = [len(re.findall(r'\b\w+\b', s)) for s in sentences]
-        sentence_lengths = [l for l in sentence_lengths if l > 0] or [1]
-        avg_sentence_length = np.mean(sentence_lengths)
-        burstiness = np.std(sentence_lengths)
-        avg_word_length = np.mean([len(w) for w in words]) if words else 0.0
-        lexical_diversity = len(unique_words) / num_words
-        function_word_count = sum(1 for w in words if w in self.stop_words)
-        function_word_ratio = function_word_count / num_words
-        punctuation_count = len(re.findall(r'[.!?,;:]', text))
-        punctuation_ratio = punctuation_count / num_words
-        word_count = num_words
         sentence_count = len(sentences)
 
+        # 3. Average Sentence Length
+        avg_sentence_length = (
+            word_count / sentence_count if sentence_count > 0 else 0.0
+        )
+
+        # 4. Average Word Length
+        avg_word_length = (
+            np.mean([len(w) for w in words]) if word_count > 0 else 0.0
+        )
+
+        # 5. Lexical Diversity (TTR)
+        lexical_diversity = (
+            len(set(words)) / word_count if word_count > 0 else 0.0
+        )
+
+        # 6-10. Punctuation Frequencies
+        comma_frequency = text.count(',')
+        semicolon_frequency = text.count(';')
+        colon_frequency = text.count(':')
+        question_mark_frequency = text.count('?')
+        exclamation_mark_frequency = text.count('!')
+
+        # 11. Digit Ratio
+        total_chars = len(text)
+        digit_count = sum(c.isdigit() for c in text)
+
+        digit_ratio = (
+            digit_count / total_chars if total_chars > 0 else 0.0
+        )
+
+        # 12. Uppercase Character Ratio
+        letter_count = sum(c.isalpha() for c in text)
+        uppercase_count = sum(c.isupper() for c in text)
+
+        uppercase_char_ratio = (
+            uppercase_count / letter_count if letter_count > 0 else 0.0
+        )
+
+        # 13. Paragraph Structure
+        paragraphs = [
+            p.strip()
+            for p in re.split(r'\n\s*\n', text)
+            if p.strip()
+        ]
+
+        paragraph_structure = len(paragraphs)
+
+        # 14. Overall Punctuation Features
+        punctuation_count = sum(
+            1 for c in text if not c.isalnum() and not c.isspace()
+        )
+
+        overall_punctuation_features = (
+            punctuation_count / total_chars if total_chars > 0 else 0.0
+        )
+
         return [
-            avg_sentence_length, burstiness, avg_word_length,
-            lexical_diversity, word_count, sentence_count,
-            punctuation_ratio, function_word_ratio
+            word_count,
+            sentence_count,
+            avg_sentence_length,
+            avg_word_length,
+            lexical_diversity,
+            comma_frequency,
+            semicolon_frequency,
+            colon_frequency,
+            question_mark_frequency,
+            exclamation_mark_frequency,
+            digit_ratio,
+            uppercase_char_ratio,
+            paragraph_structure,
+            overall_punctuation_features
         ]
 
     def get_feature_names(self) -> List[str]:
         return [
-            "avg_sentence_length", "burstiness", "avg_word_length",
-            "lexical_diversity", "word_count", "sentence_count",
-            "punctuation_ratio", "function_word_ratio"
+            "word_count",
+            "sentence_count",
+            "avg_sentence_length",
+            "avg_word_length",
+            "lexical_diversity",
+            "comma_frequency",
+            "semicolon_frequency",
+            "colon_frequency",
+            "question_mark_frequency",
+            "exclamation_mark_frequency",
+            "digit_ratio",
+            "uppercase_char_ratio",
+            "paragraph_structure",
+            "overall_punctuation_features"
         ]
 
     def get_feature_names_out(self, input_features=None) -> np.ndarray:
-        return np.array(self.get_feature_names())
+        return np.array(self.get_feature_names(), dtype=object)
 
 
 # =============================================================================
